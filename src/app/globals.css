@@ -5,6 +5,69 @@
 
 /* shadcn/tailwind.css - accordion animations and data variants */
 @theme inline {
+  @keyframes thinking-pulse {
+    0%,
+    80%,
+    100% {
+      opacity: 0.3;
+      transform: scale(0.8);
+    }
+    40% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: 100% 0;
+    }
+    100% {
+      background-position: -100% 0;
+    }
+  }
+
+  @keyframes orbit {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes orbit-reverse {
+    from {
+      transform: rotate(360deg);
+    }
+    to {
+      transform: rotate(0deg);
+    }
+  }
+
+  @keyframes float-in {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes pulse-glow {
+    0%,
+    100% {
+      opacity: 0.4;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.7;
+      transform: scale(1.05);
+    }
+  }
+
   @keyframes accordion-down {
     from {
       height: 0;
@@ -140,9 +203,18 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+  --color-score-high: var(--score-high);
+  --color-score-high-glow: var(--score-high-glow);
+  --color-score-mid: var(--score-mid);
+  --color-score-mid-glow: var(--score-mid-glow);
+  --color-score-low: var(--score-low);
+  --color-score-low-glow: var(--score-low-glow);
+  --color-score-edited: var(--score-edited);
+  --color-ai-glow: var(--ai-glow);
 }
 
 :root {
+  scrollbar-gutter: stable;
   --background: oklch(1 0 0);
   --foreground: oklch(0.13 0.028 261.692);
   --card: oklch(1 0 0);
@@ -175,6 +247,38 @@
   --sidebar-accent-foreground: oklch(0.21 0.034 264.665);
   --sidebar-border: oklch(0.928 0.006 264.531);
   --sidebar-ring: oklch(0.707 0.022 261.325);
+
+  /* Score tier tokens */
+  --score-high: oklch(0.75 0.18 155);
+  --score-high-glow: oklch(0.7 0.18 155 / 0.4);
+  --score-mid: oklch(0.8 0.15 85);
+  --score-mid-glow: oklch(0.75 0.16 85 / 0.4);
+  --score-low: oklch(0.7 0.18 15);
+  --score-low-glow: oklch(0.65 0.19 15 / 0.4);
+
+  /* Score edited indicator */
+  --score-edited: rgb(251, 191, 36);
+
+  /* AI glow */
+  --ai-glow: oklch(0.63 0.23 304);
+
+  /* Shadow elevation */
+  --shadow-elevation-light: rgba(0, 0, 0, 0.08);
+  --shadow-elevation-dark: rgba(0, 0, 0, 0.3);
+
+  /* Status border glow tokens (light mode) */
+  --status-slate-glow: rgba(148, 163, 184, 0.15);
+  --status-slate-glow-spread: rgba(148, 163, 184, 0.12);
+  --status-blue-glow: rgba(59, 130, 246, 0.12);
+  --status-blue-glow-spread: rgba(59, 130, 246, 0.1);
+  --status-amber-glow: rgba(245, 158, 11, 0.12);
+  --status-amber-glow-spread: rgba(245, 158, 11, 0.1);
+  --status-emerald-glow: rgba(16, 185, 129, 0.12);
+  --status-emerald-glow-spread: rgba(16, 185, 129, 0.1);
+  --status-red-glow: rgba(239, 68, 68, 0.1);
+  --status-red-glow-spread: rgba(239, 68, 68, 0.08);
+  --status-violet-glow: rgba(139, 92, 246, 0.1);
+  --status-violet-glow-spread: rgba(139, 92, 246, 0.08);
 }
 
 .dark {
@@ -209,6 +313,45 @@
   --sidebar-accent-foreground: oklch(0.985 0.002 247.839);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+
+  /* Score tier tokens (same as light) */
+  --score-high: oklch(0.75 0.18 155);
+  --score-high-glow: oklch(0.7 0.18 155 / 0.4);
+  --score-mid: oklch(0.8 0.15 85);
+  --score-mid-glow: oklch(0.75 0.16 85 / 0.4);
+  --score-low: oklch(0.7 0.18 15);
+  --score-low-glow: oklch(0.65 0.19 15 / 0.4);
+
+  /* Score edited indicator */
+  --score-edited: rgb(251, 191, 36);
+
+  /* AI glow */
+  --ai-glow: oklch(0.63 0.23 304);
+
+  /* Shadow elevation */
+  --shadow-elevation-light: rgba(0, 0, 0, 0.08);
+  --shadow-elevation-dark: rgba(0, 0, 0, 0.3);
+
+  /* Status border glow tokens (dark mode) */
+  --status-slate-glow: rgba(148, 163, 184, 0.1);
+  --status-slate-glow-spread: rgba(148, 163, 184, 0.08);
+  --status-blue-glow: rgba(96, 165, 250, 0.1);
+  --status-blue-glow-spread: rgba(96, 165, 250, 0.08);
+  --status-amber-glow: rgba(251, 191, 36, 0.1);
+  --status-amber-glow-spread: rgba(251, 191, 36, 0.08);
+  --status-emerald-glow: rgba(52, 211, 153, 0.1);
+  --status-emerald-glow-spread: rgba(52, 211, 153, 0.08);
+  --status-red-glow: rgba(248, 113, 113, 0.08);
+  --status-red-glow-spread: rgba(248, 113, 113, 0.06);
+  --status-violet-glow: rgba(167, 139, 250, 0.08);
+  --status-violet-glow-spread: rgba(167, 139, 250, 0.06);
+}
+
+/* View Transition: animated theme toggle */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 @layer base {
@@ -218,4 +361,229 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* Intel Card Animations */
+.intel-card {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.intel-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px var(--shadow-elevation-light);
+}
+
+.dark .intel-card:hover {
+  box-shadow: 0 4px 12px var(--shadow-elevation-dark);
+}
+
+/* AI Processing Indicator Animations */
+.animate-thinking-pulse {
+  animation: thinking-pulse 1.4s ease-in-out infinite;
+}
+
+.shimmer-text {
+  background: linear-gradient(
+    90deg,
+    var(--muted-foreground) 0%,
+    var(--primary) 50%,
+    var(--muted-foreground) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2s ease-in-out infinite;
+}
+
+/* Interview Countdown Urgent Pulse */
+@keyframes pulse-subtle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 2s ease-in-out infinite;
+}
+
+/* Status filter dot pulse for active indicator */
+@keyframes dot-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.8;
+  }
+}
+
+.animate-dot-pulse {
+  animation: dot-pulse 2s ease-in-out infinite;
+}
+
+/* Match Meter fill animation */
+@keyframes meter-fill {
+  from {
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+  to {
+    transform: scaleY(1);
+    transform-origin: bottom;
+  }
+}
+
+.animate-meter-fill {
+  animation: meter-fill 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: bottom;
+}
+
+/* Radar Chart Animations */
+@keyframes radar-point-pop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes radar-polygon-draw {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-radar-point {
+  animation: radar-point-pop 300ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-radar-polygon {
+  animation: radar-polygon-draw 500ms ease-out forwards;
+}
+
+/* Score Trio fill animation */
+@keyframes score-fill {
+  from {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  to {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+
+.animate-score-fill {
+  animation: score-fill 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: left;
+}
+
+/* AI Controls - Icon spin */
+@keyframes icon-spin-once {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* AI Controls - Glow effect */
+.ai-action-glow {
+  position: relative;
+  transition: box-shadow 200ms ease;
+}
+
+.ai-action-glow::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    oklch(from var(--ai-glow) l c h / 0) 0%,
+    oklch(from var(--ai-glow) l c h / 0.2) 50%,
+    oklch(from var(--ai-glow) l c h / 0) 100%
+  );
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.ai-action-glow:hover::before {
+  opacity: 1;
+}
+
+.ai-action-glow:hover {
+  box-shadow:
+    0 0 0 1px oklch(from var(--ai-glow) l c h / 0.3),
+    0 0 16px -4px oklch(from var(--ai-glow) l c h / 0.5);
+}
+
+/* Icon animations */
+.ai-icon-hover-hint {
+  transition: transform 200ms ease;
+}
+
+.group\/action:hover .ai-icon-hover-hint {
+  transform: rotate(45deg);
+}
+
+.ai-icon-spin {
+  animation: icon-spin-once 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* AI Controls shimmer border for processing state */
+@keyframes shimmer-border {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.ai-shimmer-border {
+  position: relative;
+}
+
+.ai-shimmer-border::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(from var(--ai-glow) l c h / 0.5) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-border 2s linear infinite;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
 }

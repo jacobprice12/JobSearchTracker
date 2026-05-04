@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated files (Convex codegen):
+    "convex/_generated/**",
+    // Third-party assets vendored inside Python virtualenvs:
+    "data/**",
+    "reports/**",
   ]),
 ]);
 

@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LLM Stability Proposal — JobSearchTool</title>
+<style>
+  :root {
+    --bg: #0b0b10;
+    --panel: #14141c;
+    --panel-2: #1b1b26;
+    --ink: #e9e9f1;
+    --ink-dim: #a8a8b8;
+    --ink-faint: #6c6c80;
+    --line: #25253420;
+    --line-strong: #2c2c3c;
+    --purple: #a78bfa;
+    --purple-dim: #8b6df0;
+    --purple-bg: #2a1f4a;
+    --green: #6ee7a7;
+    --green-bg: #14321f;
+    --amber: #fbbf24;
+    --amber-bg: #3a2807;
+    --red: #fb7185;
+    --red-bg: #3a131c;
+    --blue: #93c5fd;
+    --blue-bg: #0e2542;
+  }
+  * { box-sizing: border-box; }
+  html, body { background: var(--bg); color: var(--ink); }
+  body {
+    margin: 0;
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 56px 28px 96px; }
+  header { border-bottom: 1px solid var(--line-strong); padding-bottom: 28px; margin-bottom: 32px; }
+  .eyebrow {
+    display: inline-block;
+    font: 11px/1 ui-monospace, SF Mono, Menlo, monospace;
+    color: var(--purple);
+    background: var(--purple-bg);
+    padding: 6px 9px;
+    border-radius: 5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 30px; line-height: 1.15; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; }
+  header .meta { color: var(--ink-faint); font-size: 13px; font-family: ui-monospace, SF Mono, Menlo, monospace; }
+  h2 { font-size: 20px; font-weight: 600; margin: 56px 0 16px; letter-spacing: -0.005em; }
+  h3 { font-size: 15px; font-weight: 600; margin: 24px 0 8px; color: var(--ink); }
+  h4 { font-size: 13px; font-weight: 600; margin: 18px 0 6px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  p { margin: 0 0 12px; color: var(--ink); }
+  p.lead { color: var(--ink-dim); font-size: 16px; }
+  code, kbd { font-family: ui-monospace, SF Mono, Menlo, monospace; font-size: 0.88em; background: var(--panel-2); padding: 1px 6px; border-radius: 4px; color: var(--ink); }
+  pre { background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 8px; padding: 16px 18px; overflow-x: auto; font-size: 12.5px; line-height: 1.6; margin: 12px 0 18px; }
+  pre code { background: transparent; padding: 0; }
+  ul { margin: 6px 0 16px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  a { color: var(--purple); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .card { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px; padding: 20px 22px; margin-bottom: 14px; }
+  .card.tight { padding: 14px 16px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .pill {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 3px 8px; border-radius: 999px;
+    font-family: ui-monospace, SF Mono, Menlo, monospace; letter-spacing: 0.04em;
+  }
+  .pill.green { background: var(--green-bg); color: var(--green); }
+  .pill.amber { background: var(--amber-bg); color: var(--amber); }
+  .pill.red { background: var(--red-bg); color: var(--red); }
+  .pill.blue { background: var(--blue-bg); color: var(--blue); }
+  .pill.purple { background: var(--purple-bg); color: var(--purple); }
+
+  .root-cause {
+    display: grid; grid-template-columns: 32px 1fr; gap: 14px; align-items: start;
+    padding: 14px 0; border-bottom: 1px solid var(--line-strong);
+  }
+  .root-cause:last-child { border-bottom: 0; }
+  .root-cause .num {
+    font: 600 13px/30px ui-monospace, SF Mono, Menlo, monospace;
+    text-align: center; background: var(--panel-2); border-radius: 6px;
+    color: var(--purple);
+  }
+  .root-cause .title { font-weight: 600; margin-bottom: 4px; }
+  .root-cause .body { color: var(--ink-dim); font-size: 14px; }
+  .root-cause code { font-size: 12.5px; }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line-strong); vertical-align: top; }
+  th { color: var(--ink-dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  td.mono, th.mono { font-family: ui-monospace, SF Mono, Menlo, monospace; font-size: 12.5px; }
+
+  .option { border-left: 3px solid var(--line-strong); padding: 6px 0 6px 18px; margin: 18px 0; }
+  .option.pick { border-left-color: var(--purple); }
+  .option .head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .option .head .name { font-weight: 600; font-size: 16px; }
+  .option .summary { color: var(--ink-dim); margin-bottom: 8px; }
+
+  .callout {
+    background: var(--purple-bg); border: 1px solid #3a2a6a; border-radius: 10px;
+    padding: 18px 20px; margin: 20px 0;
+  }
+  .callout h3 { margin-top: 0; color: var(--purple); }
+
+  .steps { counter-reset: step; padding-left: 0; list-style: none; }
+  .steps > li { counter-increment: step; position: relative; padding: 12px 0 12px 42px; border-bottom: 1px solid var(--line-strong); }
+  .steps > li:last-child { border-bottom: 0; }
+  .steps > li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: 12px;
+    width: 26px; height: 26px; border-radius: 6px;
+    background: var(--panel-2); color: var(--purple);
+    font: 600 12px/26px ui-monospace, SF Mono, Menlo, monospace;
+    text-align: center;
+  }
+
+  .legend { font-size: 12px; color: var(--ink-faint); margin-top: -8px; margin-bottom: 18px; }
+  .footer { margin-top: 60px; padding-top: 24px; border-top: 1px solid var(--line-strong); color: var(--ink-faint); font-size: 12px; }
+  .arrow { color: var(--ink-faint); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="eyebrow">Stability Proposal</span>
+  <h1>Killing the 503s: a stability plan for JobSearchTool's AI pipeline</h1>
+  <div class="meta">2026-05-04 &nbsp;·&nbsp; Author: Claude (Opus 4.7) &nbsp;·&nbsp; Scope: <code>convex/lib/llm.ts</code> + 8 actions</div>
+</header>
+
+<p class="lead">
+  Your AI calls fail because <strong>any single 503 from Gemini kills the whole action</strong> — there is no retry, no fallback model, and no cross-provider safety net. The 503s themselves are real and not fixable on Google's side: they are a model-level capacity issue that hits everyone, including paid tiers. The fix is on our side.
+</p>
+
+<div class="callout">
+  <h3>TL;DR — one-line answer</h3>
+  <p style="margin:0">Add a small <strong>retry + fallback wrapper</strong> in <code>convex/lib/llm.ts</code> (~60 lines), drop preview models out of the default path, and migrate to the supported <code>@google/genai</code> SDK. That alone should eliminate &gt;95% of the failures you see today, with no infra changes and no extra cost.</p>
+</div>
+
+<h2>1. What's actually happening</h2>
+
+<p>The error in your stack trace —</p>
+<pre><code>[503 Service Unavailable] This model is currently experiencing high demand.
+  at generateGemini (../../convex/lib/llm.ts:75:0)
+  at generateContent (../../convex/lib/llm.ts:122:0)
+  at handler (../convex/evaluateListing.ts:151:20)</code></pre>
+
+<p>— is a <strong>capacity-side</strong> error from Google, not a quota / billing / key issue. Three things are confirmed by current Google docs and developer-forum posts:</p>
+
+<ul>
+  <li>503 errors on Gemini are a <em>shared capacity</em> signal. They affect all users regardless of tier — paying more does <strong>not</strong> make them go away.</li>
+  <li>The recent surge has a known cause: Gemini 3.1 Pro Preview launched 2026-02-19 and Nano Banana 2 launched 2026-02-26, both pulling traffic onto Google's serving fleet. Recovery is typically minutes for 2.5 Flash, longer for Pro/preview models.</li>
+  <li>Google's own guidance is: <strong>retry with exponential backoff + jitter, and fall back to a less-loaded model</strong>. They do not offer an enterprise SKU that bypasses this.</li>
+</ul>
+
+<p>So the real question is not "how do we stop 503s" — it's "why does <em>one</em> 503 surface to the user as a hard failure?" That's where our code is broken.</p>
+
+<h2>2. Root causes in <em>this</em> codebase</h2>
+
+<div class="card">
+
+<div class="root-cause">
+  <div class="num">1</div>
+  <div>
+    <div class="title">No retry logic anywhere <span class="pill red">critical</span></div>
+    <div class="body"><code>generateGemini</code> in <code>convex/lib/llm.ts:74</code> awaits <code>model.generateContent()</code> exactly once. A 503, a transient TLS hiccup, or a 429 burst all fail the entire Convex action. The user sees a red error toast and re-runs manually — which is exactly what you're describing.</div>
+  </div>
+</div>
+
+<div class="root-cause">
+  <div class="num">2</div>
+  <div>
+    <div class="title">No fallback model or provider <span class="pill red">critical</span></div>
+    <div class="body">OpenAI is fully wired in <code>generateOpenAI</code>, but it's never used as a fallback. If <code>gemini-2.5-flash</code> is overloaded, we never try <code>gemini-2.5-flash-lite</code>, <code>gemini-3-flash</code>, or <code>gpt-4.1-mini</code>.</div>
+  </div>
+</div>
+
+<div class="root-cause">
+  <div class="num">3</div>
+  <div>
+    <div class="title">Default points at the most-trafficked model <span class="pill amber">major</span></div>
+    <div class="body"><code>DEFAULT_MODEL_ID = "gemini:gemini-2.5-flash"</code> (<code>src/lib/llm-models.ts:120</code>). 2.5 Flash is the single most-hit Gemini model on the planet right now and is the one that surfaces 503s most often during demand spikes. <code>gemini-2.5-flash-lite</code> recovers in 5–15 minutes and rarely 503s.</div>
+  </div>
+</div>
+
+<div class="root-cause">
+  <div class="num">4</div>
+  <div>
+    <div class="title">Preview models in the default selector <span class="pill amber">major</span></div>
+    <div class="body"><code>gemini-3.1-pro-preview</code>, <code>gemini-3-flash-preview</code>, <code>gemini-3.1-flash-lite-preview</code> are listed in <code>LLM_MODELS</code>. Preview-stage models have <em>much</em> higher 503 rates because their capacity pool is intentionally small. Recovery for preview Pro can be 30–120 min. They should not be used for routine evaluations.</div>
+  </div>
+</div>
+
+<div class="root-cause">
+  <div class="num">5</div>
+  <div>
+    <div class="title">Hard-pinned models in pipeline steps <span class="pill amber">major</span></div>
+    <div class="body">Several steps bypass user choice and pin a single model. If that one model 503s, the step dies:
+      <ul style="margin-top:6px">
+        <li><code>convex/extractFromUrl.ts:6</code> &rarr; <code>gemini-2.5-flash-lite</code></li>
+        <li><code>convex/extractResume.ts:6</code> &rarr; <code>gemini-2.5-flash</code></li>
+        <li><code>convex/parseReport.ts:15</code> &rarr; <code>gemini-2.5-flash-lite</code></li>
+      </ul>
+      And in <code>src/components/analysis-pipeline.tsx</code> the multi-step pipeline runs three back-to-back Gemini calls with <em>no</em> per-call retry — so the failure probability compounds across the chain.
+    </div>
+  </div>
+</div>
+
+<div class="root-cause">
+  <div class="num">6</div>
+  <div>
+    <div class="title">Using deprecated <code>@google/generative-ai</code> SDK <span class="pill blue">technical debt</span></div>
+    <div class="body"><code>package.json</code> pins <code>@google/generative-ai@^0.24.1</code>. Google end-of-lifed this SDK on 2025-11-30 and replaced it with the unified <code>@google/genai</code>. The new SDK exposes structured-output schemas, better error types, and Vertex AI routing as a one-line config. Migration is mostly mechanical.</div>
+  </div>
+</div>
+
+<div class="root-cause">
+  <div class="num">7</div>
+  <div>
+    <div class="title">No request timeout <span class="pill amber">major</span></div>
+    <div class="body">A stuck Gemini connection (which happens during demand spikes) holds the Convex action open until Convex's outer timeout fires — wasting cycles and giving you the worst possible error UX.</div>
+  </div>
+</div>
+
+<div class="root-cause">
+  <div class="num">8</div>
+  <div>
+    <div class="title">Ad-hoc JSON parsing instead of structured output <span class="pill blue">tech debt</span></div>
+    <div class="body"><code>extractJson</code> in <code>convex/lib/llm.ts:167</code> is a 4-strategy recovery cascade. It works, but it papers over the fact that we're not using <code>responseSchema</code> (Gemini) or <code>response_format: json_schema</code> (OpenAI). Schemas reduce malformed-JSON retries and let failed validations fall through to the fallback model deterministically.</div>
+  </div>
+</div>
+
+</div>
+
+<h2>3. Options considered</h2>
+
+<p>Five different ways to fix this. They are not mutually exclusive — A is the floor; B and C are recommended; D and E are nice-to-haves.</p>
+
+<div class="option pick">
+  <div class="head">
+    <span class="name">Option A — Retry + fallback wrapper</span>
+    <span class="pill purple">Recommended</span>
+    <span class="pill green">High impact</span>
+    <span class="pill green">Low effort</span>
+  </div>
+  <div class="summary">Wrap <code>generateContent</code> with exponential-backoff retry and a fallback chain. Roughly 60 lines in <code>convex/lib/llm.ts</code>.</div>
+  <p><strong>What it buys you:</strong> Most observed 503s are transient (5–30s windows). One automatic retry after 1s + jitter recovers from the majority. A second retry on a different model (lite or OpenAI) recovers from the rest. End-user sees <em>nothing</em>.</p>
+  <p><strong>Tradeoffs:</strong> Slight latency cost on bad-luck calls (added ~1–3s). Slightly higher OpenAI bill on fallback days (negligible at your volume).</p>
+</div>
+
+<div class="option pick">
+  <div class="head">
+    <span class="name">Option B — Drop previews from defaults; reshape model lineup</span>
+    <span class="pill purple">Recommended</span>
+    <span class="pill green">High impact</span>
+    <span class="pill green">Trivial effort</span>
+  </div>
+  <div class="summary">Stop using preview models for routine work. Reshape <code>LLM_MODELS</code> around current GA models.</div>
+  <p>Concretely: keep Gemini 3 Flash (now GA), keep 2.5 Flash and 2.5 Flash-Lite, mark Gemini 3.1 Pro and 3.1 Flash-Lite as "Preview" and exclude them from the default fallback chain. Move the default to <code>gemini-3-flash</code> (more capacity) or <code>gemini-2.5-flash-lite</code> (lowest 503 rate).</p>
+</div>
+
+<div class="option pick">
+  <div class="head">
+    <span class="name">Option C — Migrate to <code>@google/genai</code> SDK</span>
+    <span class="pill purple">Recommended</span>
+    <span class="pill amber">Medium effort</span>
+  </div>
+  <div class="summary">The legacy SDK is end-of-life as of 2025-11-30. The new unified SDK is GA, gives you typed errors, structured output schemas, and (optional) Vertex AI routing.</div>
+  <p>Migration is a mechanical rewrite of <code>generateGemini</code> in <code>convex/lib/llm.ts</code>. ~30 lines. Worth doing now because it makes Option D possible later.</p>
+</div>
+
+<div class="option">
+  <div class="head">
+    <span class="name">Option D — Add Vertex AI as a parallel route</span>
+    <span class="pill blue">Optional</span>
+    <span class="pill amber">Medium effort</span>
+  </div>
+  <div class="summary">Same Gemini models, different backend, separate capacity pool. When the Gemini Developer API 503s, Vertex sometimes doesn't.</div>
+  <p>Setup cost: a GCP project and a service account. The new <code>@google/genai</code> SDK toggles between the two with a constructor flag, so the wiring is minimal once Option C is done. Worth it if A+B+C don't fully solve the problem; otherwise overkill.</p>
+</div>
+
+<div class="option">
+  <div class="head">
+    <span class="name">Option E — Caching, deduping, and structured outputs</span>
+    <span class="pill blue">Optional</span>
+    <span class="pill amber">Medium effort</span>
+  </div>
+  <div class="summary">Reduce total LLM calls so 503s have less surface area to hit.</div>
+  <ul>
+    <li>Cache <code>extractFromUrl</code> output keyed on the URL (skip the LLM if we've parsed it before).</li>
+    <li>Add <code>responseSchema</code> on Gemini calls to make malformed JSON a deterministic failure that triggers fallback rather than a parser-recovery game.</li>
+    <li>Move the multi-step pipeline (<code>analysis-pipeline.tsx</code>) into a single Convex internal action so it can survive partial failures and resume.</li>
+  </ul>
+</div>
+
+<h2>4. Recommended path forward</h2>
+
+<p>Do <strong>A + B + C</strong>. Skip D and E unless 503s persist after A+B+C ship.</p>
+
+<h3>4a. The retry + fallback wrapper (Option A, concrete)</h3>
+
+<p>Replace the current <code>generateContent</code> body with a retry/fallback orchestrator. Sketch:</p>
+
+<pre><code>// convex/lib/llm.ts
+
+const TRANSIENT_STATUS = new Set([429, 500, 502, 503, 504]);
+
+function isTransient(err: unknown): boolean {
+  const msg = String((err as Error)?.message ?? err);
+  if (/\[5\d\d\b/.test(msg)) return true;             // "[503 ..." in message
+  if (/high demand|overloaded|unavailable/i.test(msg)) return true;
+  if (/ECONNRESET|ETIMEDOUT|fetch failed/i.test(msg)) return true;
+  return false;
+}
+
+async function withRetry&lt;T&gt;(
+  fn: () =&gt; Promise&lt;T&gt;,
+  { tries = 3, baseMs = 800 }: { tries?: number; baseMs?: number } = {}
+): Promise&lt;T&gt; {
+  let lastErr: unknown;
+  for (let i = 0; i &lt; tries; i++) {
+    try { return await fn(); }
+    catch (err) {
+      lastErr = err;
+      if (!isTransient(err) || i === tries - 1) throw err;
+      const jitter = Math.random() * 500;
+      const wait = baseMs * Math.pow(2, i) + jitter;  // 800, 1600, 3200ms (+jitter)
+      await new Promise(r =&gt; setTimeout(r, wait));
+    }
+  }
+  throw lastErr;
+}
+
+// Per-feature fallback chain. Default chain for evaluation/comparison/etc.
+const DEFAULT_CHAIN: LLMModelId[] = [
+  "gemini:gemini-2.5-flash",       // primary
+  "gemini:gemini-2.5-flash-lite",  // recovers fastest from spikes
+  "openai:gpt-4.1-mini",           // cross-provider safety net
+];
+
+export async function generateContent(opts: GenerateOptions): Promise&lt;GenerateResult&gt; {
+  const requested = resolveModelId(opts.modelId ?? DEFAULT_MODEL_ID);
+  const chain = buildChain(requested);  // [requested, ...DEFAULT_CHAIN] deduped
+
+  let lastErr: unknown;
+  for (const id of chain) {
+    const model = getModelById(id)!;
+    try {
+      const text = await withRetry(() =&gt;
+        model.provider === "gemini"
+          ? generateGemini(model.modelName, opts)
+          : generateOpenAI(model.modelName, opts)
+      );
+      return { text, modelUsed: model.modelName, provider: model.provider };
+    } catch (err) {
+      lastErr = err;
+      if (!isTransient(err)) throw err;  // Non-transient: fail fast
+      console.warn(`[llm] ${id} failed transiently, trying next:`, err);
+    }
+  }
+  throw lastErr;
+}</code></pre>
+
+<p>Add an <code>AbortController</code> with a 60s timeout inside <code>generateGemini</code> / <code>generateOpenAI</code> so a stuck request doesn't hold the action hostage.</p>
+
+<h3>4b. Model lineup changes (Option B, concrete)</h3>
+
+<p>In <code>src/lib/llm-models.ts</code>:</p>
+
+<table>
+  <thead>
+    <tr><th class="mono">model</th><th>status today</th><th>recommended action</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="mono">gemini-3.1-pro-preview</td><td><span class="pill red">preview, frequent 503s</span></td><td>Keep listed but mark "Preview — may fail"; exclude from fallback chain.</td></tr>
+    <tr><td class="mono">gemini-3-flash-preview</td><td><span class="pill amber">superseded</span></td><td>Replace with <code>gemini-3-flash</code> (now GA per Google's release notes). Promote to default candidate.</td></tr>
+    <tr><td class="mono">gemini-3.1-flash-lite-preview</td><td><span class="pill amber">preview</span></td><td>Keep, label "Preview".</td></tr>
+    <tr><td class="mono">gemini-2.5-pro</td><td><span class="pill green">GA, stable</span></td><td>Keep as Pro option.</td></tr>
+    <tr><td class="mono">gemini-2.5-flash</td><td><span class="pill amber">GA but heavily loaded</span></td><td>Keep, but no longer the default — move to position 2 in the chain.</td></tr>
+    <tr><td class="mono">gemini-2.5-flash-lite</td><td><span class="pill green">GA, lowest 503 rate</span></td><td>Promote to <code>DEFAULT_MODEL_ID</code> for non-pipeline calls, <em>or</em> use <code>gemini-3-flash</code> if you want better reasoning at similar latency.</td></tr>
+  </tbody>
+</table>
+
+<p>Also: in <code>convex/extractFromUrl.ts</code>, <code>convex/extractResume.ts</code>, and <code>convex/parseReport.ts</code>, leave the pinned model but rely on the new fallback chain in <code>generateContent</code> — don't add per-file chains.</p>
+
+<h3>4c. SDK migration (Option C, concrete)</h3>
+
+<pre><code>bun remove @google/generative-ai
+bun add @google/genai</code></pre>
+
+<p>Then in <code>convex/lib/llm.ts</code>:</p>
+
+<pre><code>import { GoogleGenAI } from "@google/genai";
+
+async function generateGemini(modelName: string, opts: GenerateOptions) {
+  const ai = new GoogleGenAI({ apiKey: getGeminiKey() });
+  const response = await ai.models.generateContent({
+    model: modelName,
+    contents: opts.parts ? toGenAIParts(opts.parts) : opts.prompt ?? "",
+    config: {
+      ...(opts.json ? { responseMimeType: "application/json" } : {}),
+      ...(opts.enableGoogleSearch ? { tools: [{ googleSearch: {} }] } : {}),
+    },
+  });
+  return response.text ?? "";
+}</code></pre>
+
+<p>Touch points: just <code>generateGemini</code>. The rest of the file (<code>generateContent</code>, <code>extractJson</code>, <code>generateOpenAI</code>) is untouched.</p>
+
+<h2>5. Suggested rollout order</h2>
+
+<ol class="steps">
+  <li><strong>Ship Option A first.</strong> One PR. Add <code>withRetry</code>, <code>isTransient</code>, and the fallback chain. Verify the fix by manually toggling a bad model id and watching it fall back to OpenAI in dev.</li>
+  <li><strong>Ship Option B in the same week.</strong> Update <code>llm-models.ts</code>: drop <code>gemini-3-flash-preview</code> in favor of <code>gemini-3-flash</code> (GA), label remaining previews, change <code>DEFAULT_MODEL_ID</code> to <code>gemini-2.5-flash-lite</code> or <code>gemini-3-flash</code>.</li>
+  <li><strong>Migrate to <code>@google/genai</code> (Option C).</strong> Lower urgency, but do it before the 2026-06-24 SDK cutoff and before you need structured outputs.</li>
+  <li><strong>Observe for a week.</strong> Add a one-line <code>console.warn</code> when a fallback fires (already in the sketch). If you still see end-user failures, revisit Options D and E.</li>
+  <li><strong>Optional follow-ups (E).</strong> Add a URL-keyed cache for <code>extractFromUrl</code> — many job listings get parsed multiple times during your workflow, and that's free latency saved.</li>
+</ol>
+
+<h2>6. What this does <em>not</em> fix</h2>
+
+<ul>
+  <li><strong>Hard outages</strong> spanning all Gemini + OpenAI providers simultaneously. Vanishingly rare, but possible. Option D (Vertex) only partially helps.</li>
+  <li><strong>Quality regressions</strong> when fallback to <code>gpt-4.1-mini</code> kicks in. The eval prompt is generic enough that it should still produce acceptable JSON, but the score distribution may shift slightly. If that matters, log <code>modelUsed</code> alongside the evaluation so you can spot fallback-day results.</li>
+  <li><strong>Convex action timeouts</strong> if the fallback chain itself takes &gt;60s. Mitigated by the 60s per-call <code>AbortController</code> + 3 retries × ~6s max = ~80s worst case; consider shortening the chain to 2 if this ever bites.</li>
+</ul>
+
+<h2>7. Estimated effort</h2>
+
+<table>
+  <thead>
+    <tr><th>Step</th><th>Files touched</th><th>Estimated time</th><th>Risk</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>A — retry + fallback wrapper</td><td>1 (<code>convex/lib/llm.ts</code>)</td><td>45–90 min</td><td><span class="pill green">low</span></td></tr>
+    <tr><td>B — model lineup cleanup</td><td>1 (<code>src/lib/llm-models.ts</code>)</td><td>15 min</td><td><span class="pill green">low</span></td></tr>
+    <tr><td>C — SDK migration</td><td>2 (<code>llm.ts</code>, <code>package.json</code>)</td><td>60 min</td><td><span class="pill amber">medium</span></td></tr>
+    <tr><td>D — Vertex routing (optional)</td><td>1 + GCP setup</td><td>2–4 hr</td><td><span class="pill amber">medium</span></td></tr>
+    <tr><td>E — caching + schemas (optional)</td><td>3–4 actions</td><td>3–5 hr</td><td><span class="pill amber">medium</span></td></tr>
+  </tbody>
+</table>
+
+<h2>8. Sources</h2>
+
+<ul>
+  <li><a href="https://ai.google.dev/gemini-api/docs/models">Gemini API — Models</a> (current GA / preview status, May 2026)</li>
+  <li><a href="https://ai.google.dev/gemini-api/docs/changelog">Gemini API — Release notes</a> (2.5 Flash, 3 Flash, 3.1 Pro/Flash-Lite Preview timelines)</li>
+  <li><a href="https://ai.google.dev/gemini-api/docs/migrate">Migrate to the Google GenAI SDK</a> (legacy <code>@google/generative-ai</code> end-of-life)</li>
+  <li><a href="https://github.com/google-gemini/deprecated-generative-ai-js">google-gemini/deprecated-generative-ai-js</a> (deprecation notice)</li>
+  <li><a href="https://discuss.ai.google.dev/t/reducing-service-unavailable-503-errors-with-gemini-api-any-enterprise-options/139721">Google AI Devs Forum — 503 errors, no enterprise bypass</a></li>
+  <li><a href="https://github.com/googleapis/python-genai/issues/1373">googleapis/python-genai #1373 — constant 503s on 2.5 Pro/Flash</a></li>
+  <li><a href="https://blog.laozhang.ai/en/posts/fix-gemini-3-pro-image-503-overloaded">Fix Gemini 503 Overloaded (recovery timing per model)</a></li>
+  <li><a href="https://www.aifreeapi.com/en/posts/gemini-api-rate-limits-per-tier">Gemini API rate limits per tier (2026)</a></li>
+  <li><a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-1-pro/">Google Blog — Gemini 3.1 Pro launch</a></li>
+  <li><a href="https://blog.google/products-and-platforms/products/gemini/gemini-3-flash/">Google Blog — Gemini 3 Flash GA</a></li>
+</ul>
+
+<div class="footer">
+  Generated for <code>JobSearchTool</code> · Reviewed code at <code>convex/lib/llm.ts</code>, <code>src/lib/llm-models.ts</code>, and 8 calling actions.
+</div>
+
+</div>
+</body>
+</html>

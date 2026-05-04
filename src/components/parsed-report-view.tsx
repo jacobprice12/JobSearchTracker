@@ -1,13 +1,17 @@
 "use client";
 
+import { ScoreSummary } from "@/components/ui/score-summary";
+import { CategoryAccordion } from "@/components/research/category-accordion";
+import { ConsiderationsSection } from "@/components/research/considerations-section";
 import {
   Accordion,
-  AccordionContent,
   AccordionItem,
   AccordionTrigger,
+  AccordionContent,
 } from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { format, isToday, isYesterday } from "date-fns";
+import { IconFileText, IconChevronRight, IconCalendar } from "@tabler/icons-react";
 
 interface ParsedReport {
   financialHealth: {
@@ -36,6 +40,21 @@ interface ParsedReport {
   redFlags: string[];
   summary: string;
   concerns: string[];
+  categoryScores?: {
+    financialStability: number;
+    leadershipQuality: number;
+    marketStrength: number;
+    riskLevel: number;
+  };
+  overallScore?: number;
+  parsedAt?: number;
+}
+
+function formatAnalyzedDate(timestamp: number): string {
+  const date = new Date(timestamp);
+  if (isToday(date)) return "Analyzed Today";
+  if (isYesterday(date)) return "Analyzed Yesterday";
+  return `Analyzed ${format(date, "MMM d")}`;
 }
 
 interface ParsedReportViewProps {
@@ -43,205 +62,80 @@ interface ParsedReportViewProps {
   rawReport: string;
 }
 
-function InfoItem({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | null | undefined;
-}) {
-  if (!value) return null;
-  return (
-    <div className="py-2">
-      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-sm">{value}</dd>
-    </div>
-  );
-}
-
 export function ParsedReportView({ report, rawReport }: ParsedReportViewProps) {
-  const hasPublicData =
-    report.publicCompanyData &&
-    (report.publicCompanyData.stockPerformance ||
-      report.publicCompanyData.earningsHighlights ||
-      report.publicCompanyData.analystSentiment);
+  const hasScores = report.categoryScores && report.overallScore !== undefined;
 
   return (
-    <Accordion
-      multiple
-      defaultValue={["overview"]}
-      className="space-y-2"
-    >
-      {/* Overview Section */}
-      <AccordionItem value="overview" className="border rounded-lg px-4">
-        <AccordionTrigger className="hover:no-underline">
-          <span className="font-semibold">Overview</span>
-        </AccordionTrigger>
-        <AccordionContent>
-          <div className="space-y-4 pb-2">
-            <div>
-              <h4 className="text-sm font-medium text-muted-foreground mb-2">
-                Summary
-              </h4>
-              <p className="text-sm">{report.summary}</p>
-            </div>
+    <div className="space-y-4">
+      {/* Score Summary - Only shown if scores are available */}
+      {hasScores && (
+        <ScoreSummary
+          score={report.overallScore!}
+          summary={report.summary}
+          meta={report.parsedAt ? [
+            { icon: <IconCalendar className="size-3" />, label: formatAnalyzedDate(report.parsedAt) },
+          ] : undefined}
+        />
+      )}
 
-            {report.redFlags.length > 0 && (
-              <div>
-                <h4 className="text-sm font-medium text-red-600 mb-2">
-                  Red Flags ({report.redFlags.length})
-                </h4>
-                <ul className="space-y-1">
-                  {report.redFlags.map((flag, i) => (
-                    <li key={i} className="text-sm flex items-start gap-2">
-                      <span className="text-red-500 mt-0.5">&#x2022;</span>
-                      {flag}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+      {/* Summary fallback when no scores */}
+      {!hasScores && (
+        <div className="bg-muted/50 rounded-lg p-5">
+          <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-2">
+            Summary
+          </h4>
+          <p className="text-[13px] leading-relaxed text-foreground/80">
+            {report.summary}
+          </p>
+        </div>
+      )}
+
+      {/* Category Accordions - Only shown if scores are available */}
+      {hasScores && (
+        <CategoryAccordion
+          categoryScores={report.categoryScores!}
+          financialHealth={report.financialHealth}
+          leadershipCulture={report.leadershipCulture}
+          marketPosition={report.marketPosition}
+          publicCompanyData={report.publicCompanyData}
+          redFlags={report.redFlags}
+          concerns={report.concerns}
+        />
+      )}
+
+      {/* Considerations Section */}
+      <ConsiderationsSection
+        redFlags={report.redFlags}
+        concerns={report.concerns}
+      />
+
+      {/* Raw Report Accordion */}
+      <Accordion defaultValue={[]}>
+        <AccordionItem value="raw-report" className="rounded-xl">
+          <AccordionTrigger
+            className={cn(
+              "p-4 bg-card hover:bg-muted/30 hover:no-underline transition-colors",
+              "!items-center",
+              "[&_[data-slot=accordion-trigger-icon]]:hidden"
             )}
-
-            {report.concerns.length > 0 && (
-              <div>
-                <h4 className="text-sm font-medium text-amber-600 mb-2">
-                  Things to Investigate ({report.concerns.length})
-                </h4>
-                <ul className="space-y-1">
-                  {report.concerns.map((concern, i) => (
-                    <li key={i} className="text-sm flex items-start gap-2">
-                      <span className="text-amber-500 mt-0.5">&#x2022;</span>
-                      {concern}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-
-      {/* Financial Health Section */}
-      <AccordionItem value="financial" className="border rounded-lg px-4">
-        <AccordionTrigger className="hover:no-underline">
-          <span className="font-semibold">Financial Health</span>
-        </AccordionTrigger>
-        <AccordionContent>
-          <dl className="divide-y">
-            <InfoItem
-              label="Funding History"
-              value={report.financialHealth.fundingHistory}
-            />
-            <InfoItem
-              label="Runway / Profitability"
-              value={report.financialHealth.runwayOrProfitability}
-            />
-            <InfoItem
-              label="Revenue Model"
-              value={report.financialHealth.revenueModel}
-            />
-            <InfoItem
-              label="Recent Layoffs"
-              value={report.financialHealth.recentLayoffs}
-            />
-            <InfoItem
-              label="Customer Concentration"
-              value={report.financialHealth.customerConcentration}
-            />
-          </dl>
-        </AccordionContent>
-      </AccordionItem>
-
-      {/* Leadership & Culture Section */}
-      <AccordionItem value="culture" className="border rounded-lg px-4">
-        <AccordionTrigger className="hover:no-underline">
-          <span className="font-semibold">Leadership & Culture</span>
-        </AccordionTrigger>
-        <AccordionContent>
-          <dl className="divide-y">
-            <InfoItem
-              label="Executive Stability"
-              value={report.leadershipCulture.executiveStability}
-            />
-            <InfoItem
-              label="Founder Involvement"
-              value={report.leadershipCulture.founderInvolvement}
-            />
-            <InfoItem
-              label="Glassdoor Summary"
-              value={report.leadershipCulture.glassdoorSummary}
-            />
-            <InfoItem
-              label="Remote Work Culture"
-              value={report.leadershipCulture.remoteWorkCulture}
-            />
-          </dl>
-        </AccordionContent>
-      </AccordionItem>
-
-      {/* Market Position Section */}
-      <AccordionItem value="market" className="border rounded-lg px-4">
-        <AccordionTrigger className="hover:no-underline">
-          <span className="font-semibold">Market Position</span>
-        </AccordionTrigger>
-        <AccordionContent>
-          <dl className="divide-y">
-            <InfoItem label="Industry" value={report.marketPosition.industry} />
-            <InfoItem
-              label="Competitive Landscape"
-              value={report.marketPosition.competitiveLandscape}
-            />
-            <InfoItem
-              label="Recent News"
-              value={report.marketPosition.recentNews}
-            />
-          </dl>
-        </AccordionContent>
-      </AccordionItem>
-
-      {/* Public Company Data Section - only show if applicable */}
-      {hasPublicData && (
-        <AccordionItem value="public" className="border rounded-lg px-4">
-          <AccordionTrigger className="hover:no-underline">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold">Public Company Data</span>
-              <Badge variant="secondary" className="text-xs">
-                Public
-              </Badge>
+          >
+            <div className="flex items-center gap-3 flex-1">
+              <IconChevronRight className="size-4 text-muted-foreground shrink-0 transition-transform duration-200 group-aria-expanded/accordion-trigger:rotate-90" />
+              <span className="text-muted-foreground shrink-0">
+                <IconFileText className="size-4" />
+              </span>
+              <h3 className="font-semibold text-muted-foreground">
+                Raw Report
+              </h3>
             </div>
           </AccordionTrigger>
           <AccordionContent>
-            <dl className="divide-y">
-              <InfoItem
-                label="Stock Performance"
-                value={report.publicCompanyData?.stockPerformance}
-              />
-              <InfoItem
-                label="Earnings Highlights"
-                value={report.publicCompanyData?.earningsHighlights}
-              />
-              <InfoItem
-                label="Analyst Sentiment"
-                value={report.publicCompanyData?.analystSentiment}
-              />
-            </dl>
+            <pre className="text-xs bg-muted p-4 rounded-lg overflow-auto max-h-[400px] whitespace-pre-wrap font-mono">
+              {rawReport}
+            </pre>
           </AccordionContent>
         </AccordionItem>
-      )}
-
-      {/* Raw Report Section */}
-      <AccordionItem value="raw" className="border rounded-lg px-4">
-        <AccordionTrigger className="hover:no-underline">
-          <span className="font-semibold text-muted-foreground">
-            Raw Report
-          </span>
-        </AccordionTrigger>
-        <AccordionContent>
-          <pre className="text-xs bg-muted p-4 rounded-lg overflow-auto max-h-[400px] whitespace-pre-wrap">
-            {rawReport}
-          </pre>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+      </Accordion>
+    </div>
   );
 }
